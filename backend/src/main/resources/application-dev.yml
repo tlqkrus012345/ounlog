@@ -19,6 +19,11 @@ spring:
   ai:
     retry:
       max-attempts: 1
+    ollama:
+      base-url: http://127.0.0.1:11434
+      chat:
+        model: qwen3.5:4b-q4_K_M
+        format: json
     google:
       genai:
         api-key: ${GEMINI_API_KEY}
