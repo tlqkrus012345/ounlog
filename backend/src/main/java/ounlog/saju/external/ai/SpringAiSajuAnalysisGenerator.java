@@ -26,7 +26,7 @@ public class SpringAiSajuAnalysisGenerator implements SajuAnalysisGenerator {
     private final SajuInterpretationMapper interpretationMapper;
 
     public SpringAiSajuAnalysisGenerator(
-            @Qualifier("geminiChatClient") ChatClient chatClient,
+            @Qualifier("ollamaChatClient") ChatClient chatClient,
             @Value("classpath:prompts/saju-analysis-v1.st") Resource promptResource,
             AiSajuAnalysisRequestMapper aiSajuAnalysisRequestMapper,
             AiSajuAnalysisResponseValidator responseValidator,

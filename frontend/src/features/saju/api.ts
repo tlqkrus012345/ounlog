@@ -94,6 +94,7 @@ export async function createSajuAnalysis(
       'Content-Type': 'application/json',
     },
     body: JSON.stringify(analysisRequest),
+    timeoutMs: 180_000,
     validate: isSajuAnalysisResponse,
   })
 

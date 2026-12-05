@@ -24,7 +24,7 @@ public class SpringAiSajuPreviewGenerator implements SajuPreviewGenerator {
     private final JsonMapper jsonMapper;
 
     public SpringAiSajuPreviewGenerator(
-            @Qualifier("geminiChatClient") ChatClient chatClient,
+            @Qualifier("ollamaChatClient") ChatClient chatClient,
             @Value("classpath:prompts/saju-preview-v1.st") Resource promptResource,
             AiSajuPreviewRequestMapper requestMapper,
             AiSajuPreviewResponseValidator responseValidator,
