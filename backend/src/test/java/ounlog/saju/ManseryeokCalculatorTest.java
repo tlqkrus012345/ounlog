@@ -37,7 +37,8 @@ class ManseryeokCalculatorTest {
         ManseryeokCalculationResult result = calculator.calculate(new SajuBirthInfo(
                 LocalDate.of(1992, 10, 24), LocalTime.MIDNIGHT, CalendarType.SOLAR, Gender.MALE, false));
 
-        ArgumentCaptor<ManseryeokCalculationRequest> captor = ArgumentCaptor.forClass(ManseryeokCalculationRequest.class);
+        ArgumentCaptor<ManseryeokCalculationRequest> captor =
+                ArgumentCaptor.forClass(ManseryeokCalculationRequest.class);
         then(client).should().calculate(captor.capture());
         assertThat(captor.getValue())
                 .isEqualTo(

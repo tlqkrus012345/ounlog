@@ -10,6 +10,8 @@ public class AiSajuPreviewRequestMapper {
 
     public AiSajuPreviewRequest map(ManseryeokCalculationResult result) {
         return new AiSajuPreviewRequest(
-                result.pillars(), result.context().elementCounts(), result.context().annualLuck());
+                result.pillars(),
+                result.context().elementCounts(),
+                result.context().annualLuck());
     }
 }

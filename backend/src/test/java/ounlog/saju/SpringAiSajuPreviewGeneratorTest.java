@@ -64,8 +64,7 @@ class SpringAiSajuPreviewGeneratorTest {
     @DisplayName("Preview 계산 데이터를 프롬프트에 전달하고 연운의 연도로 결과를 구성한다.")
     @Test
     void rendersPreviewDataAndUsesCalculatedYear() {
-        respond(SajuTestFixtures.JSON.writeValueAsString(
-                new AiSajuPreviewResponse("선택과 집중", "중요한 목표에 집중해 보세요.")));
+        respond(SajuTestFixtures.JSON.writeValueAsString(new AiSajuPreviewResponse("선택과 집중", "중요한 목표에 집중해 보세요.")));
         ObjectNode source = SajuTestFixtures.JSON.valueToTree(SajuTestFixtures.calculationResponse());
         ((ObjectNode) source.get("context").get("annualLuck")).put("year", 2025);
         ManseryeokCalculationResult calculation = ManseryeokCalculationResult.from(
@@ -79,8 +78,7 @@ class SpringAiSajuPreviewGeneratorTest {
         String prompt = captor.getValue().getInstructions().stream()
                 .map(message -> message.getText())
                 .reduce("", (left, right) -> left + right);
-        String input =
-                SajuTestFixtures.JSON.writeValueAsString(new AiSajuPreviewRequestMapper().map(calculation));
+        String input = SajuTestFixtures.JSON.writeValueAsString(new AiSajuPreviewRequestMapper().map(calculation));
         assertThat(prompt).contains(input, "20자 이내", "300자 이내", "2~3문장");
         assertThat(prompt).doesNotContain("{previewRequest}", "solarBirthDate", "birthTime", "currentLuck", "nextLuck");
     }
@@ -108,8 +106,7 @@ class SpringAiSajuPreviewGeneratorTest {
     @DisplayName("허용된 최대 길이의 AI 응답을 반환한다.")
     @Test
     void acceptsMaximumLengths() {
-        respond(SajuTestFixtures.JSON.writeValueAsString(
-                new AiSajuPreviewResponse("가".repeat(20), "나".repeat(300))));
+        respond(SajuTestFixtures.JSON.writeValueAsString(new AiSajuPreviewResponse("가".repeat(20), "나".repeat(300))));
 
         SajuPreviewResult result = generator.generate(SajuTestFixtures.calculationResult());
 
