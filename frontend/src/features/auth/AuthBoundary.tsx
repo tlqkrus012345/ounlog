@@ -4,7 +4,10 @@ import { authRuntime } from './runtime'
 import { AuthStatus } from './AuthStatus'
 import { useAuth } from './useAuth'
 
-export function AuthBoundary({ children }: PropsWithChildren) {
+export function AuthBoundary({
+  children,
+  redirectOnSessionExpiry = false,
+}: PropsWithChildren<{ redirectOnSessionExpiry?: boolean }>) {
   const auth = useAuth()
   const location = useLocation()
   const [checked, setChecked] = useState<string | null>(null)
@@ -33,7 +36,14 @@ export function AuthBoundary({ children }: PropsWithChildren) {
   if (auth.logoutState !== 'idle') return null
   if (auth.status === 'guest')
     return <Navigate to="/login" replace state={{ recoveryId: null }} />
-  if (auth.status === 'reauthRequired') return null
+  if (auth.status === 'reauthRequired')
+    return redirectOnSessionExpiry ? (
+      <Navigate
+        to="/login"
+        replace
+        state={{ reason: 'expired', recoveryId: null }}
+      />
+    ) : null
   if (auth.status !== 'authenticated' || checked !== key) return <AuthStatus />
   return children
 }

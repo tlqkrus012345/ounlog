@@ -16,11 +16,18 @@ export function AppRoutes() {
   return (
     <Routes>
       <Route path="/" element={<SplashPage />} />
-      <Route path="/purchase" element={<PurchasePage />} />
       <Route element={<AuthLayout />}>
         <Route path="/entry" element={<EntryPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/signup" element={<SignupForm />} />
+        <Route
+          path="/purchase"
+          element={
+            <AuthBoundary redirectOnSessionExpiry>
+              <PurchasePage />
+            </AuthBoundary>
+          }
+        />
         <Route path="/saju" element={<BirthDatePage />} />
         <Route path="/saju/birth-time" element={<BirthTimePage />} />
         <Route path="/saju/confirm" element={<ConfirmPage />} />

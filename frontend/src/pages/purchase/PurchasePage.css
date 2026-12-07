@@ -1,5 +1,7 @@
 .purchase-page {
   box-sizing: border-box;
+  position: relative;
+  isolation: isolate;
   min-block-size: 100vh;
   min-block-size: 100dvh;
   padding: clamp(3rem, 10vh, 6rem) var(--page-gutter) 2rem;
@@ -24,6 +26,18 @@
   font-weight: 600;
   line-height: 2.125rem;
   text-align: center;
+}
+
+.purchase-page__products {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.purchase-page__products .purchase-page__button {
+  inline-size: 100%;
 }
 
 .purchase-page__button {
@@ -55,8 +69,25 @@
   outline-offset: 3px;
 }
 
+.purchase-page__backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.purchase-page__backdrop:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -4px;
+}
+
 .purchase-card {
   box-sizing: border-box;
+  position: relative;
+  z-index: 2;
   inline-size: min(100%, 24rem);
   padding: 1.25rem;
   border: 1px solid var(--color-sand);
