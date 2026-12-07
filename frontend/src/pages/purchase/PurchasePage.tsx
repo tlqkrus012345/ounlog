@@ -1,9 +1,18 @@
 import { useEffect, useRef, useState } from 'react'
+import { createOrder, type CreatedOrder } from '../../features/order/api'
+import {
+  getTestPaymentClientKey,
+  openPaymentWindow,
+} from '../../features/payment/tossPayments'
 import { getProducts, type Product } from '../../features/product/api'
 import './PurchasePage.css'
 
 type ProductList =
   { status: 'loading' | 'error' } | { status: 'ready'; products: Product[] }
+
+type OrderSubmission =
+  | { status: 'idle' | 'creating' | 'orderError' | 'configurationError' }
+  | { status: 'paying' | 'paymentError' | 'canceled'; order: CreatedOrder }
 
 const priceFormat = new Intl.NumberFormat('ko-KR')
 
@@ -11,9 +20,16 @@ function PurchasePage() {
   const [list, setList] = useState<ProductList>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
   const [selected, setSelected] = useState<Product | null>(null)
-  const [purchaseUnavailable, setPurchaseUnavailable] = useState(false)
+  const [submission, setSubmission] = useState<OrderSubmission>({
+    status: 'idle',
+  })
+  const activeCheckout = useRef<AbortController | null>(null)
   const pageHeading = useRef<HTMLHeadingElement>(null)
   const detailsHeading = useRef<HTMLHeadingElement>(null)
+  const creatingOrder = submission.status === 'creating'
+  const paying = submission.status === 'paying'
+  const busy = creatingOrder || paying
+  const order = 'order' in submission ? submission.order : null
 
   useEffect(() => {
     const controller = new AbortController()
@@ -30,6 +46,46 @@ function PurchasePage() {
   useEffect(() => {
     if (selected) detailsHeading.current?.focus()
   }, [selected])
+
+  useEffect(() => () => activeCheckout.current?.abort(), [])
+
+  async function startCheckout(product: Product) {
+    if (activeCheckout.current) return
+    const clientKey = getTestPaymentClientKey()
+    if (!clientKey) {
+      setSubmission({ status: 'configurationError' })
+      return
+    }
+
+    const controller = new AbortController()
+    activeCheckout.current = controller
+    let confirmedOrder = order
+    try {
+      if (!confirmedOrder) {
+        setSubmission({ status: 'creating' })
+        confirmedOrder = await createOrder(product.productCode)
+      }
+      controller.signal.throwIfAborted()
+      setSubmission({ status: 'paying', order: confirmedOrder })
+      await openPaymentWindow(
+        clientKey,
+        confirmedOrder,
+        product.productName,
+        controller.signal,
+      )
+      if (!controller.signal.aborted)
+        setSubmission({ status: 'canceled', order: confirmedOrder })
+    } catch {
+      if (!controller.signal.aborted)
+        setSubmission(
+          confirmedOrder
+            ? { status: 'paymentError', order: confirmedOrder }
+            : { status: 'orderError' },
+        )
+    } finally {
+      activeCheckout.current = null
+    }
+  }
 
   return (
     <main className="purchase-page" aria-labelledby="purchase-page-title">
@@ -88,18 +144,41 @@ function PurchasePage() {
 
             <dl className="purchase-card__total">
               <dt>총 결제 금액</dt>
-              <dd>{priceFormat.format(selected.price)}원</dd>
+              <dd>{priceFormat.format(order?.amount ?? selected.price)}원</dd>
             </dl>
 
             <button
               type="button"
               className="purchase-page__button purchase-card__button"
-              onClick={() => setPurchaseUnavailable(true)}
+              disabled={busy}
+              onClick={() => void startCheckout(selected)}
             >
-              구매하기
+              {creatingOrder
+                ? '주문 생성 중'
+                : paying
+                  ? '결제창 진행 중'
+                  : order
+                    ? '결제창 다시 열기'
+                    : '구매하기'}
             </button>
+            {submission.status === 'orderError' && (
+              <p className="purchase-card__notice" role="alert">
+                주문을 만들지 못했습니다. 다시 시도해 주세요.
+              </p>
+            )}
+            {submission.status === 'configurationError' && (
+              <p className="purchase-card__notice" role="alert">
+                결제창을 사용할 수 없습니다. 결제 설정을 확인해 주세요.
+              </p>
+            )}
+            {submission.status === 'paymentError' && (
+              <p className="purchase-card__notice" role="alert">
+                결제창을 열지 못했습니다. 다시 시도해 주세요.
+              </p>
+            )}
             <p className="purchase-card__notice" role="status">
-              {purchaseUnavailable ? '결제 기능은 준비 중입니다.' : ''}
+              {submission.status === 'canceled' && '결제 진행을 취소했습니다. '}
+              {order && `주문번호 ${order.orderCode}`}
             </p>
           </section>
         )}
@@ -109,9 +188,10 @@ function PurchasePage() {
           type="button"
           className="purchase-page__backdrop"
           aria-label="상품 목록으로 돌아가기"
+          disabled={busy}
           onClick={() => {
             setSelected(null)
-            setPurchaseUnavailable(false)
+            setSubmission({ status: 'idle' })
             pageHeading.current?.focus()
           }}
         />

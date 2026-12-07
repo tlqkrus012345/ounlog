@@ -55,12 +55,17 @@
   transition: background-color var(--motion-interaction) ease;
 }
 
-.purchase-page__button:hover {
+.purchase-page__button:enabled:hover {
   background-color: var(--color-primary-hover);
 }
 
-.purchase-page__button:active {
+.purchase-page__button:enabled:active {
   background-color: var(--color-primary-pressed);
+}
+
+.purchase-page__button:disabled {
+  opacity: 0.65;
+  cursor: default;
 }
 
 .purchase-page__button:focus-visible,
@@ -82,6 +87,10 @@
 .purchase-page__backdrop:focus-visible {
   outline: 2px solid var(--color-primary);
   outline-offset: -4px;
+}
+
+.purchase-page__backdrop:disabled {
+  cursor: default;
 }
 
 .purchase-card {
