@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { StrictMode } from 'react'
 import { MemoryRouter } from 'react-router-dom'
@@ -10,6 +11,12 @@ import { server } from '../server'
 
 const successPath =
   '/purchase/success?paymentKey=test-payment-key&orderId=ORD_TEST_1&amount=5000'
+const approved = {
+  orderId: 'ORD_TEST_1',
+  amount: 5000,
+  status: 'PAID',
+  approvedAt: '2026-12-08T01:00:00Z',
+}
 
 function renderReturn(path: string) {
   render(
@@ -36,15 +43,7 @@ describe('토스 결제 인증 결과 복귀', () => {
         orderId: 'ORD_TEST_1',
         amount: 5000,
       })
-      return HttpResponse.json(
-        {
-          status: 501,
-          code: 'PAYMENT_CONFIRMATION_NOT_IMPLEMENTED',
-          message: '결제 승인 기능은 준비 중입니다.',
-          path: '/v1/payments/confirm',
-        },
-        { status: 501 },
-      )
+      return HttpResponse.json(approved)
     })
     server.use(
       http.post('/v1/auth/refresh', async () => {
@@ -65,11 +64,54 @@ describe('토스 결제 인증 결과 복귀', () => {
     }
 
     expect(
-      await screen.findByText(
-        '결제 인증 결과를 전달했습니다. 결제 승인 기능은 준비 중입니다.',
-      ),
+      await screen.findByRole('heading', { name: '결제가 완료되었습니다.' }),
     ).toBeVisible()
+    expect(screen.getByText('5,000원')).toBeVisible()
     expect(confirm).toHaveBeenCalledTimes(1)
+  })
+
+  it('승인 결과가 미확정이면 같은 결제 결과를 다시 확인할 수 있다', async () => {
+    const confirm = vi
+      .fn<() => Response>(() => HttpResponse.json(approved))
+      .mockReturnValueOnce(
+        HttpResponse.json(
+          { ...approved, status: 'PENDING', approvedAt: null },
+          { status: 202 },
+        ),
+      )
+    server.use(
+      http.post('/v1/auth/refresh', () => HttpResponse.json(tokenResponse())),
+      http.post('/v1/payments/confirm', confirm),
+    )
+    const user = userEvent.setup()
+    renderReturn(successPath)
+
+    expect(screen.queryByText('결제가 완료되었습니다.')).toBeNull()
+    await user.click(
+      await screen.findByRole('button', { name: '결제 상태 다시 확인' }),
+    )
+
+    expect(
+      await screen.findByRole('heading', { name: '결제가 완료되었습니다.' }),
+    ).toBeVisible()
+    expect(confirm).toHaveBeenCalledTimes(2)
+  })
+
+  it('승인이 거절되면 결제 실패와 구매 화면 링크를 표시한다', async () => {
+    server.use(
+      http.post('/v1/auth/refresh', () => HttpResponse.json(tokenResponse())),
+      http.post('/v1/payments/confirm', () =>
+        HttpResponse.json({ ...approved, status: 'FAILED', approvedAt: null }),
+      ),
+    )
+    renderReturn(successPath)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      '결제에 실패했습니다.',
+    )
+    expect(
+      screen.getByRole('link', { name: '구매 화면으로 돌아가기' }),
+    ).toHaveAttribute('href', '/purchase')
   })
 
   it.each([

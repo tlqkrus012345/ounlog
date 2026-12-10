@@ -5,48 +5,90 @@ import {
   readPaymentConfirmation,
   sendPaymentConfirmation,
   type PaymentConfirmationRequest,
+  type PaymentConfirmationResult,
 } from '../../features/payment/confirmation'
+import { ApiError } from '../../shared/api/errors'
 import './PurchasePage.css'
 
-type ConfirmationStatus = Awaited<ReturnType<typeof sendPaymentConfirmation>>
+type ConfirmationView =
+  | { status: 'sending' | 'pending' | 'invalid' | 'failed' }
+  | { status: 'paid'; order: PaymentConfirmationResult }
+
+const priceFormat = new Intl.NumberFormat('ko-KR')
 
 function PaymentConfirmation({
   paymentKey,
   orderId,
   amount,
 }: PaymentConfirmationRequest) {
-  const request = useRef<Promise<ConfirmationStatus> | null>(null)
-  const [status, setStatus] = useState<
-    ConfirmationStatus | 'sending' | 'error'
-  >('sending')
+  const request = useRef<Promise<PaymentConfirmationResult> | null>(null)
+  const [view, setView] = useState<ConfirmationView>({ status: 'sending' })
+  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     // Reuse the same POST if Strict Mode re-runs this effect.
     request.current ??= sendPaymentConfirmation({ paymentKey, orderId, amount })
     let active = true
     void request.current.then(
-      (result) => {
-        if (active) setStatus(result)
+      (order) => {
+        if (!active) return
+        if (order.status === 'PAID') setView({ status: 'paid', order })
+        else
+          setView({ status: order.status === 'FAILED' ? 'failed' : 'pending' })
       },
-      () => {
-        if (active) setStatus('error')
+      (error: unknown) => {
+        if (!active) return
+        const invalid =
+          error instanceof ApiError && [400, 404, 409].includes(error.status)
+        setView({ status: invalid ? 'invalid' : 'pending' })
       },
     )
     return () => {
       active = false
     }
-  }, [paymentKey, orderId, amount])
+  }, [paymentKey, orderId, amount, attempt])
 
-  if (status === 'error')
+  if (view.status === 'invalid')
     return <p role="alert">이 주문의 결제를 확인할 수 없습니다.</p>
-  if (status === 'approvalUnavailable')
+  if (view.status === 'failed')
     return (
-      <p role="status">
-        결제 인증 결과를 전달했습니다. 결제 승인 기능은 준비 중입니다.
-      </p>
+      <section className="purchase-card">
+        <p role="alert">결제에 실패했습니다.</p>
+        <Link to="/purchase">구매 화면으로 돌아가기</Link>
+      </section>
     )
-  if (status === 'received')
-    return <p role="status">결제 인증 결과를 전달했습니다.</p>
+  if (view.status === 'paid')
+    return (
+      <section
+        className="purchase-card"
+        aria-labelledby="payment-complete-title"
+      >
+        <h2 id="payment-complete-title">결제가 완료되었습니다.</h2>
+        <p>주문번호 {view.order.orderId}</p>
+        <dl className="purchase-card__total">
+          <dt>결제 금액</dt>
+          <dd>{priceFormat.format(view.order.amount)}원</dd>
+        </dl>
+        <Link to="/entry">서비스로 돌아가기</Link>
+      </section>
+    )
+  if (view.status === 'pending')
+    return (
+      <div>
+        <p role="status">결제 상태를 확인 중입니다.</p>
+        <button
+          className="purchase-page__button"
+          type="button"
+          onClick={() => {
+            request.current = null
+            setView({ status: 'sending' })
+            setAttempt((previous) => previous + 1)
+          }}
+        >
+          결제 상태 다시 확인
+        </button>
+      </div>
+    )
   return <p role="status">결제 상태를 확인 중입니다.</p>
 }
 
@@ -85,7 +127,7 @@ export default function PaymentReturnPage({
     <main className="purchase-page" aria-labelledby="payment-return-title">
       <div className="purchase-page__content">
         <h1 id="payment-return-title">
-          {failed ? '결제가 중단되었습니다.' : '결제 승인 대기 중'}
+          {failed ? '결제가 중단되었습니다.' : '결제 결과'}
         </h1>
         {failed ? (
           <Link to="/purchase">구매 화면으로 돌아가기</Link>
