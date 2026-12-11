@@ -24,4 +24,22 @@ class OrderTest {
         assertThat(order.getStatus()).isEqualTo(OrderStatus.PAYMENT_PENDING);
         assertThat(order.getCreatedAt()).isNotNull();
     }
+
+    @DisplayName("상품명과 가격이 변경되어도 주문 당시 상품 정보와 결제 금액은 유지된다")
+    @Test
+    void preservesProductSnapshotAfterProductChanges() {
+        Product product = mock(Product.class);
+        given(product.getProductId()).willReturn(10L);
+        given(product.getProductName()).willReturn("5천원 이용권");
+        given(product.getProductPrice()).willReturn(5000);
+
+        Order order = Order.createOrder(1L, product);
+        given(product.getProductName()).willReturn("변경된 이용권");
+        given(product.getProductPrice()).willReturn(7000);
+
+        assertThat(order.getProductId()).isEqualTo(10L);
+        assertThat(order.getProductName()).isEqualTo("5천원 이용권");
+        assertThat(order.getProductPrice()).isEqualTo(5000);
+        assertThat(order.getAmount()).isEqualTo(5000);
+    }
 }

@@ -43,6 +43,8 @@ class OrderServiceTest {
         Long memberId = 1L;
         int productPrice = 6300;
         Product product = mock(Product.class);
+        given(product.getProductId()).willReturn(10L);
+        given(product.getProductName()).willReturn("이용권");
         given(product.getProductPrice()).willReturn(productPrice);
         given(productRepository.findByProductCode(productCode)).willReturn(Optional.of(product));
 
@@ -54,7 +56,9 @@ class OrderServiceTest {
         verify(orderRepository).save(orderCaptor.capture());
         Order savedOrder = orderCaptor.getValue();
         assertThat(savedOrder.getMemberId()).isEqualTo(memberId);
-        assertThat(savedOrder.getProduct()).isSameAs(product);
+        assertThat(savedOrder.getProductId()).isEqualTo(10L);
+        assertThat(savedOrder.getProductName()).isEqualTo("이용권");
+        assertThat(savedOrder.getProductPrice()).isEqualTo(productPrice);
         assertThat(savedOrder.getAmount()).isEqualTo(productPrice);
         assertThat(result.orderCode()).isNotBlank().isEqualTo(savedOrder.getOrderCode());
         assertThat(result.amount()).isEqualTo(savedOrder.getAmount());
