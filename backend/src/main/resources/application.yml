@@ -1,3 +1,12 @@
 spring:
   application:
     name: ounlog
+
+payment:
+  toss:
+    test:
+      client-key: "${TOSS_TEST_CLIENT_KEY:}"
+      secret-key: "${TOSS_TEST_SECRET_KEY:}"
+    live:
+      client-key: "${TOSS_LIVE_CLIENT_KEY:}"
+      secret-key: "${TOSS_LIVE_SECRET_KEY:}"
