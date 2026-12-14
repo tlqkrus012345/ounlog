@@ -1,8 +1,8 @@
 package ounlog.payment.entity;
 
 import jakarta.persistence.*;
-
 import java.time.Instant;
+import java.util.UUID;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -33,4 +33,17 @@ public class Payment {
     private Instant requestedAt;
 
     private Instant approvedAt;
+
+    private Payment(String paymentKey, Instant requestedAt, Long orderId, String idempotencyKey, PaymentStatus status) {
+        this.paymentKey = paymentKey;
+        this.requestedAt = requestedAt;
+        this.orderId = orderId;
+        this.idempotencyKey = idempotencyKey;
+        this.status = status;
+    }
+
+    public static Payment pending(String paymentKey, Instant requestedAt, Long orderId) {
+        String idempotencyKey = UUID.randomUUID().toString();
+        return new Payment(paymentKey, requestedAt, orderId, idempotencyKey, PaymentStatus.PENDING);
+    }
 }
