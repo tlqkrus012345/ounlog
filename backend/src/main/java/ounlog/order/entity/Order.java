@@ -42,23 +42,28 @@ public class Order {
     @Enumerated(EnumType.STRING)
     private OrderStatus status;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "payment_mode", length = 4, nullable = false, updatable = false)
+    private PaymentMode paymentMode;
+
     @Column(nullable = false)
     private Instant createdAt;
 
-    private Order(Long memberId, Product product, String orderCode, OrderStatus status, Instant createdAt) {
+    private Order(Long memberId, Product product, String orderCode, PaymentMode paymentMode, Instant createdAt) {
         this.memberId = memberId;
         this.productId = product.getProductId();
         this.productName = product.getProductName();
         this.productPrice = product.getProductPrice();
         this.orderCode = orderCode;
         this.amount = this.productPrice;
-        this.status = status;
+        this.status = OrderStatus.PAYMENT_PENDING;
+        this.paymentMode = paymentMode;
         this.createdAt = createdAt;
     }
 
-    public static Order createOrder(Long memberId, Product product) {
+    public static Order createOrder(Long memberId, Product product, PaymentMode paymentMode) {
         String orderCode = createOrderCode();
-        return new Order(memberId, product, orderCode, OrderStatus.PAYMENT_PENDING, Instant.now());
+        return new Order(memberId, product, orderCode, paymentMode, Instant.now());
     }
 
     public static String createOrderCode() {

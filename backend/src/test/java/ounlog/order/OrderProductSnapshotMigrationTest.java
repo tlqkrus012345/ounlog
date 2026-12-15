@@ -19,7 +19,7 @@ class OrderProductSnapshotMigrationTest {
     @Container
     static final MySQLContainer MYSQL = new MySQLContainer("mysql:8.4.10").withDatabaseName("migration_test");
 
-    @DisplayName("기존 주문을 스냅샷으로 전환하고 상품 수정과 삭제 후에도 주문 정보를 유지한다")
+    @DisplayName("기존 주문을 TEST로 분류하고 상품 수정과 삭제 후에도 주문 정보를 유지한다")
     @Test
     void migratesExistingOrdersAndAllowsProductDeletion() throws Exception {
         Flyway.configure()
@@ -57,7 +57,7 @@ class OrderProductSnapshotMigrationTest {
                     .isEqualTo(1);
 
             try (ResultSet rows = statement.executeQuery("""
-                    SELECT product_id, product_name, product_price, amount
+                    SELECT product_id, product_name, product_price, amount, payment_mode
                     FROM orders WHERE order_code = 'ORD_SNAPSHOT_TEST'
                     """)) {
                 assertThat(rows.next()).isTrue();
@@ -65,6 +65,7 @@ class OrderProductSnapshotMigrationTest {
                 assertThat(rows.getString("product_name")).isEqualTo("이용권");
                 assertThat(rows.getInt("product_price")).isEqualTo(5000);
                 assertThat(rows.getInt("amount")).isEqualTo(5000);
+                assertThat(rows.getString("payment_mode")).isEqualTo("TEST");
             }
         }
     }

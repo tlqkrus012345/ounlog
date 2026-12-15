@@ -30,8 +30,10 @@ public class OrderController implements OrderApi {
     @PostMapping
     public ResponseEntity<CreateOrderResponse> createOrder(
             @AuthenticationPrincipal Jwt jwt, @Valid @RequestBody CreateOrderRequest request) {
-        CreateOrderResult result =
-                orderService.createOrder(request.productCode(), Long.valueOf(Objects.requireNonNull(jwt.getSubject())));
+        CreateOrderResult result = orderService.createOrder(
+                request.productCode(),
+                Long.valueOf(Objects.requireNonNull(jwt.getSubject())),
+                Boolean.TRUE.equals(request.testPayment()));
         return ResponseEntity.status(HttpStatus.CREATED).body(CreateOrderResponse.from(result));
     }
 }

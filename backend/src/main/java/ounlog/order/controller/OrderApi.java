@@ -17,7 +17,8 @@ public interface OrderApi {
 
     @Operation(
             summary = "주문 생성",
-            description = "로그인한 회원의 결제 대기 주문을 생성합니다. 주문 금액은 서버가 조회한 상품 가격으로 확정합니다.",
+            description = "서버가 상품 가격과 결제 모드를 확정하고 해당 모드의 공개 클라이언트 키를 반환합니다. "
+                    + "기본 모드는 LIVE이며, 허용된 회원은 testPayment 값을 true로 지정해 TEST 주문을 생성할 수 있습니다.",
             security = @SecurityRequirement(name = "bearerAuth"))
     @ApiResponses({
         @ApiResponse(
@@ -33,8 +34,16 @@ public interface OrderApi {
                 description = "인증 실패",
                 content = @Content(schema = @Schema(implementation = ApiErrorResponse.class))),
         @ApiResponse(
+                responseCode = "403",
+                description = "테스트 결제 권한 없음",
+                content = @Content(schema = @Schema(implementation = ApiErrorResponse.class))),
+        @ApiResponse(
                 responseCode = "404",
                 description = "등록된 상품 없음",
+                content = @Content(schema = @Schema(implementation = ApiErrorResponse.class))),
+        @ApiResponse(
+                responseCode = "503",
+                description = "선택한 모드의 결제 키 설정이 비어 있음",
                 content = @Content(schema = @Schema(implementation = ApiErrorResponse.class)))
     })
     ResponseEntity<CreateOrderResponse> createOrder(@Parameter(hidden = true) Jwt jwt, CreateOrderRequest request);

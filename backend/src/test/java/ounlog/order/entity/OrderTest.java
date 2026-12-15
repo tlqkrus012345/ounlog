@@ -18,7 +18,7 @@ class OrderTest {
         given(product.getProductPrice()).willReturn(5000);
 
         // when
-        Order order = Order.createOrder(1L, product);
+        Order order = Order.createOrder(1L, product, PaymentMode.LIVE);
 
         // then
         assertThat(order.getStatus()).isEqualTo(OrderStatus.PAYMENT_PENDING);
@@ -33,7 +33,7 @@ class OrderTest {
         given(product.getProductName()).willReturn("5천원 이용권");
         given(product.getProductPrice()).willReturn(5000);
 
-        Order order = Order.createOrder(1L, product);
+        Order order = Order.createOrder(1L, product, PaymentMode.LIVE);
         given(product.getProductName()).willReturn("변경된 이용권");
         given(product.getProductPrice()).willReturn(7000);
 
