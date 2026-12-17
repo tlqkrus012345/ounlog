@@ -1,16 +1,16 @@
-package ounlog.payment.external;
+package ounlog.payment.exception;
 
 import lombok.Getter;
 import org.springframework.http.HttpStatusCode;
 
 @Getter
-public class TossPaymentApiException extends RuntimeException {
+public class TossPaymentApiException extends PaymentException {
 
     private final HttpStatusCode httpStatus;
     private final String providerCode;
 
     public TossPaymentApiException(HttpStatusCode httpStatus, String providerCode) {
-        super("Toss Payments API returned HTTP " + httpStatus.value());
+        super(PaymentErrorCode.PAYMENT_PROVIDER_UNAVAILABLE);
         this.httpStatus = httpStatus;
         this.providerCode = providerCode;
     }

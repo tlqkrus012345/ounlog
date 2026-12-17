@@ -13,6 +13,7 @@ import org.springframework.web.client.RestClientResponseException;
 import ounlog.order.entity.PaymentMode;
 import ounlog.payment.exception.PaymentErrorCode;
 import ounlog.payment.exception.PaymentException;
+import ounlog.payment.exception.TossPaymentApiException;
 
 @Component
 public class TossPaymentClient {

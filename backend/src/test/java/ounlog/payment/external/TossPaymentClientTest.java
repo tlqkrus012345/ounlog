@@ -27,6 +27,7 @@ import org.springframework.web.client.RestClient;
 import ounlog.order.entity.PaymentMode;
 import ounlog.payment.exception.PaymentErrorCode;
 import ounlog.payment.exception.PaymentException;
+import ounlog.payment.exception.TossPaymentApiException;
 
 class TossPaymentClientTest {
 

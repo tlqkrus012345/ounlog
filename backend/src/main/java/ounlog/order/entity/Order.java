@@ -66,6 +66,10 @@ public class Order {
         return new Order(memberId, product, orderCode, paymentMode, Instant.now());
     }
 
+    public void markPaid() {
+        this.status = OrderStatus.PAID;
+    }
+
     public static String createOrderCode() {
         String datePart = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMddHHmmss"));
         String randomPart = UUID.randomUUID().toString().substring(0, 13).toUpperCase();
