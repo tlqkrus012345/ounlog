@@ -7,6 +7,7 @@ import {
   type PaymentConfirmationRequest,
   type PaymentConfirmationResult,
 } from '../../features/payment/confirmation'
+import { isPaymentCancellationCode } from '../../features/payment/tossPayments'
 import { ApiError } from '../../shared/api/errors'
 import './PurchasePage.css'
 
@@ -63,7 +64,11 @@ function PaymentConfirmation({
         className="purchase-card"
         aria-labelledby="payment-complete-title"
       >
-        <h2 id="payment-complete-title">결제가 완료되었습니다.</h2>
+        <h2 id="payment-complete-title">
+          {view.order.paymentMode === 'TEST'
+            ? '테스트 결제가 완료되었습니다.'
+            : '결제가 완료되었습니다.'}
+        </h2>
         <p>주문번호 {view.order.orderId}</p>
         <dl className="purchase-card__total">
           <dt>결제 금액</dt>
@@ -92,8 +97,7 @@ function PaymentConfirmation({
   return <p role="status">결제 상태를 확인 중입니다.</p>
 }
 
-function PaymentSuccess() {
-  const [params] = useSearchParams()
+function PaymentSuccess({ params }: { params: URLSearchParams }) {
   const auth = useAuth()
   const request = readPaymentConfirmation(params)
 
@@ -118,21 +122,35 @@ function PaymentSuccess() {
   )
 }
 
+function getPaymentFailureTitle(code: string | null): string {
+  if (isPaymentCancellationCode(code)) return '결제 진행을 취소했습니다.'
+
+  switch (code) {
+    case 'REJECT_CARD_COMPANY':
+      return '카드 인증에 실패했습니다. 다시 시도해 주세요.'
+    case 'PAY_PROCESS_ABORTED':
+      return '결제 중 오류가 발생했습니다. 다시 시도해 주세요.'
+    default:
+      return '결제가 중단되었습니다.'
+  }
+}
+
 export default function PaymentReturnPage({
   failed = false,
 }: {
   failed?: boolean
 }) {
+  const [params] = useSearchParams()
+  const title = failed ? getPaymentFailureTitle(params.get('code')) : '결제 결과'
+
   return (
     <main className="purchase-page" aria-labelledby="payment-return-title">
       <div className="purchase-page__content">
-        <h1 id="payment-return-title">
-          {failed ? '결제가 중단되었습니다.' : '결제 결과'}
-        </h1>
+        <h1 id="payment-return-title">{title}</h1>
         {failed ? (
           <Link to="/purchase">구매 화면으로 돌아가기</Link>
         ) : (
-          <PaymentSuccess />
+          <PaymentSuccess params={params} />
         )}
       </div>
     </main>

@@ -4,9 +4,8 @@ import type { CreatedOrder } from '../order/api'
 export const PAYMENT_SUCCESS_PATH = '/purchase/success'
 export const PAYMENT_FAIL_PATH = '/purchase/fail'
 
-export function getTestPaymentClientKey(): string | undefined {
-  const clientKey = import.meta.env.VITE_TOSS_PAYMENTS_CLIENT_KEY?.trim()
-  return clientKey?.startsWith('test_gck_') ? clientKey : undefined
+export function isPaymentCancellationCode(code: unknown): boolean {
+  return code === 'USER_CANCEL' || code === 'PAY_PROCESS_CANCELED'
 }
 
 function isUserCancel(error: unknown): boolean {
@@ -14,19 +13,18 @@ function isUserCancel(error: unknown): boolean {
     typeof error === 'object' &&
     error !== null &&
     'code' in error &&
-    error.code === 'USER_CANCEL'
+    isPaymentCancellationCode(error.code)
   )
 }
 
 export async function openPaymentWindow(
-  clientKey: string,
   order: CreatedOrder,
   productName: string,
   signal: AbortSignal,
 ): Promise<void> {
   const orderName = productName.slice(0, 100)
   const { origin } = window.location
-  const tossPayments = await loadTossPayments(clientKey)
+  const tossPayments = await loadTossPayments(order.clientKey)
   signal.throwIfAborted()
   const widgets = tossPayments.widgets({ customerKey: ANONYMOUS })
   await widgets.setAmount({ currency: 'KRW', value: order.amount })

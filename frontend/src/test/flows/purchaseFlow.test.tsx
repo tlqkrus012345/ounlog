@@ -39,9 +39,11 @@ vi.mock('@tosspayments/tosspayments-sdk', () => ({
   loadTossPayments: paymentSdk.load,
 }))
 
+const testClientKey = 'test_gck_from_order'
+
 beforeEach(() => {
   vi.clearAllMocks()
-  vi.stubEnv('VITE_TOSS_PAYMENTS_CLIENT_KEY', 'test_gck_fixture')
+  vi.stubEnv('VITE_TOSS_TEST_PAYMENT', 'true')
   paymentSdk.events.clear()
 })
 
@@ -169,68 +171,79 @@ describe('구매 화면 상품 조회', () => {
 })
 
 describe('구매 화면 주문과 결제창', () => {
-  it('생성한 주문의 확정 금액으로 창을 열고 SDK 요청에 같은 주문 번호를 전달한다', async () => {
-    restoreMember()
-    listDayPass()
-    let resolveResponse!: () => void
-    const responseReady = new Promise<void>((resolve) => {
-      resolveResponse = resolve
-    })
-    const postOrder = vi.fn(async ({ request }: { request: Request }) => {
-      expect(request.headers.get('Authorization')).toBe('Bearer access-token')
-      expect(await request.json()).toEqual({ productCode: 'PASS_DAY' })
-      await responseReady
-      return HttpResponse.json(
-        { orderCode: 'ORD_DAY', amount: 5900 },
-        { status: 201 },
+  it.each([
+    { testPayment: true, clientKey: testClientKey },
+    { testPayment: false, clientKey: 'live_gck_from_order' },
+  ])(
+    '주문 모드와 응답의 키·금액으로 결제창을 열고 같은 주문 번호를 전달한다 ($testPayment)',
+    async ({ testPayment, clientKey }) => {
+      vi.stubEnv('VITE_TOSS_TEST_PAYMENT', testPayment ? 'true' : undefined)
+      restoreMember()
+      listDayPass()
+      let resolveResponse!: () => void
+      const responseReady = new Promise<void>((resolve) => {
+        resolveResponse = resolve
+      })
+      const postOrder = vi.fn(async ({ request }: { request: Request }) => {
+        expect(request.headers.get('Authorization')).toBe('Bearer access-token')
+        expect(await request.json()).toEqual({
+          productCode: 'PASS_DAY',
+          testPayment,
+        })
+        await responseReady
+        return HttpResponse.json(
+          { orderCode: 'ORD_DAY', amount: 5900, clientKey },
+          { status: 201 },
+        )
+      })
+      server.use(http.post('/v1/orders', postOrder))
+      const user = userEvent.setup()
+
+      renderPurchase()
+      await user.click(
+        await screen.findByRole('button', { name: '하루 이용권 구매' }),
       )
-    })
-    server.use(http.post('/v1/orders', postOrder))
-    const user = userEvent.setup()
+      const purchase = screen.getByRole('button', { name: '구매하기' })
 
-    renderPurchase()
-    await user.click(
-      await screen.findByRole('button', { name: '하루 이용권 구매' }),
-    )
-    const purchase = screen.getByRole('button', { name: '구매하기' })
+      try {
+        await user.dblClick(purchase)
+        expect(purchase).toBeDisabled()
+        expect(purchase).toHaveTextContent('주문 생성 중')
+        expect(
+          screen.getByRole('button', { name: '상품 목록으로 돌아가기' }),
+        ).toBeDisabled()
+        expect(paymentSdk.load).not.toHaveBeenCalled()
+      } finally {
+        resolveResponse()
+      }
 
-    try {
-      await user.dblClick(purchase)
+      expect(await screen.findByText('주문번호 ORD_DAY')).toBeVisible()
+      expect(screen.getByText('5,900원')).toBeVisible()
       expect(purchase).toBeDisabled()
-      expect(purchase).toHaveTextContent('주문 생성 중')
-      expect(
-        screen.getByRole('button', { name: '상품 목록으로 돌아가기' }),
-      ).toBeDisabled()
-    } finally {
-      resolveResponse()
-    }
+      expect(postOrder).toHaveBeenCalledTimes(1)
+      expect(paymentSdk.load).toHaveBeenCalledWith(clientKey)
+      expect(paymentSdk.setAmount).toHaveBeenCalledWith({
+        currency: 'KRW',
+        value: 5900,
+      })
+      expect(paymentSdk.renderPaymentWindow).toHaveBeenCalledWith({
+        orderName: '하루 이용권',
+      })
+      expect(paymentSdk.requestPayment).not.toHaveBeenCalled()
 
-    expect(await screen.findByText('주문번호 ORD_DAY')).toBeVisible()
-    expect(screen.getByText('5,900원')).toBeVisible()
-    expect(purchase).toBeDisabled()
-    expect(postOrder).toHaveBeenCalledTimes(1)
-    expect(paymentSdk.load).toHaveBeenCalledWith('test_gck_fixture')
-    expect(paymentSdk.setAmount).toHaveBeenCalledWith({
-      currency: 'KRW',
-      value: 5900,
-    })
-    expect(paymentSdk.renderPaymentWindow).toHaveBeenCalledWith({
-      orderName: '하루 이용권',
-    })
-    expect(paymentSdk.requestPayment).not.toHaveBeenCalled()
+      const request = paymentSdk.events.get('paymentRequest')!
+      await request()
+      await request()
 
-    const request = paymentSdk.events.get('paymentRequest')!
-    await request()
-    await request()
-
-    expect(paymentSdk.requestPayment).toHaveBeenCalledTimes(1)
-    expect(paymentSdk.requestPayment).toHaveBeenCalledWith({
-      orderId: 'ORD_DAY',
-      orderName: '하루 이용권',
-      successUrl: new URL('/purchase/success', window.location.origin).href,
-      failUrl: new URL('/purchase/fail', window.location.origin).href,
-    })
-  })
+      expect(paymentSdk.requestPayment).toHaveBeenCalledTimes(1)
+      expect(paymentSdk.requestPayment).toHaveBeenCalledWith({
+        orderId: 'ORD_DAY',
+        orderName: '하루 이용권',
+        successUrl: new URL('/purchase/success', window.location.origin).href,
+        failUrl: new URL('/purchase/fail', window.location.origin).href,
+      })
+    },
+  )
 
   it('주문 생성에 실패하면 상세 화면에서 구매를 다시 시도할 수 있다', async () => {
     restoreMember()
@@ -238,7 +251,7 @@ describe('구매 화면 주문과 결제창', () => {
     const postOrder = vi
       .fn<() => Response>(() =>
         HttpResponse.json(
-          { orderCode: 'ORD_RETRY', amount: 6300 },
+          { orderCode: 'ORD_RETRY', amount: 6300, clientKey: testClientKey },
           { status: 201 },
         ),
       )
@@ -280,7 +293,7 @@ describe('구매 화면 주문과 결제창', () => {
     listDayPass()
     const postOrder = vi.fn(() =>
       HttpResponse.json(
-        { orderCode: 'ORD_KEEP', amount: 6300 },
+        { orderCode: 'ORD_KEEP', amount: 6300, clientKey: testClientKey },
         { status: 201 },
       ),
     )
@@ -307,27 +320,35 @@ describe('구매 화면 주문과 결제창', () => {
     await user.click(screen.getByRole('button', { name: '결제창 다시 열기' }))
 
     expect(paymentSdk.renderPaymentWindow).toHaveBeenCalledTimes(3)
+    expect(paymentSdk.load.mock.calls).toEqual(Array(3).fill([testClientKey]))
     expect(postOrder).toHaveBeenCalledTimes(1)
   })
 
-  it('테스트 클라이언트 키가 설정되지 않으면 주문 요청 전에 안내한다', async () => {
-    restoreMember()
-    listDayPass()
-    vi.stubEnv('VITE_TOSS_PAYMENTS_CLIENT_KEY', '')
-    const postOrder = vi.fn(() => new HttpResponse(null, { status: 500 }))
-    server.use(http.post('/v1/orders', postOrder))
-    const user = userEvent.setup()
+  it.each([undefined, 'live_gck_from_order'])(
+    '테스트 주문에 맞는 키가 응답에 없으면 결제창을 열지 않는다 (%s)',
+    async (clientKey) => {
+      restoreMember()
+      listDayPass()
+      const postOrder = vi.fn(() =>
+        HttpResponse.json(
+          { orderCode: 'ORD_INVALID', amount: 6300, clientKey },
+          { status: 201 },
+        ),
+      )
+      server.use(http.post('/v1/orders', postOrder))
+      const user = userEvent.setup()
 
-    renderPurchase()
-    await user.click(
-      await screen.findByRole('button', { name: '하루 이용권 구매' }),
-    )
-    await user.click(screen.getByRole('button', { name: '구매하기' }))
+      renderPurchase()
+      await user.click(
+        await screen.findByRole('button', { name: '하루 이용권 구매' }),
+      )
+      await user.click(screen.getByRole('button', { name: '구매하기' }))
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      '결제 설정을 확인해 주세요.',
-    )
-    expect(postOrder).not.toHaveBeenCalled()
-    expect(paymentSdk.load).not.toHaveBeenCalled()
-  })
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        '주문을 만들지 못했습니다.',
+      )
+      expect(postOrder).toHaveBeenCalledTimes(1)
+      expect(paymentSdk.load).not.toHaveBeenCalled()
+    },
+  )
 })

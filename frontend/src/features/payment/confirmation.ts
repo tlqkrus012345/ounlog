@@ -12,6 +12,7 @@ export interface PaymentConfirmationResult {
   amount: number
   status: 'PAID' | 'PENDING' | 'FAILED'
   approvedAt: string | null
+  paymentMode: 'TEST' | 'LIVE'
 }
 
 export function readPaymentConfirmation(
@@ -56,6 +57,8 @@ export async function sendPaymentConfirmation(
       value.orderId === request.orderId &&
       'amount' in value &&
       value.amount === request.amount &&
+      'paymentMode' in value &&
+      (value.paymentMode === 'TEST' || value.paymentMode === 'LIVE') &&
       'status' in value &&
       'approvedAt' in value &&
       (value.status === 'PAID'

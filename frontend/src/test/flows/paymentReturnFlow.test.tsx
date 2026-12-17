@@ -16,6 +16,7 @@ const approved = {
   amount: 5000,
   status: 'PAID',
   approvedAt: '2026-12-08T01:00:00Z',
+  paymentMode: 'TEST',
 }
 
 function renderReturn(path: string) {
@@ -64,10 +65,26 @@ describe('토스 결제 인증 결과 복귀', () => {
     }
 
     expect(
-      await screen.findByRole('heading', { name: '결제가 완료되었습니다.' }),
+      await screen.findByRole('heading', {
+        name: '테스트 결제가 완료되었습니다.',
+      }),
     ).toBeVisible()
     expect(screen.getByText('5,000원')).toBeVisible()
     expect(confirm).toHaveBeenCalledTimes(1)
+  })
+
+  it('운영 결제가 완료되면 운영 결제 완료 문구를 표시한다', async () => {
+    server.use(
+      http.post('/v1/auth/refresh', () => HttpResponse.json(tokenResponse())),
+      http.post('/v1/payments/confirm', () =>
+        HttpResponse.json({ ...approved, paymentMode: 'LIVE' }),
+      ),
+    )
+    renderReturn(successPath)
+
+    expect(
+      await screen.findByRole('heading', { name: '결제가 완료되었습니다.' }),
+    ).toBeVisible()
   })
 
   it('승인 결과가 미확정이면 같은 결제 결과를 다시 확인할 수 있다', async () => {
@@ -86,13 +103,15 @@ describe('토스 결제 인증 결과 복귀', () => {
     const user = userEvent.setup()
     renderReturn(successPath)
 
-    expect(screen.queryByText('결제가 완료되었습니다.')).toBeNull()
+    expect(screen.queryByText('테스트 결제가 완료되었습니다.')).toBeNull()
     await user.click(
       await screen.findByRole('button', { name: '결제 상태 다시 확인' }),
     )
 
     expect(
-      await screen.findByRole('heading', { name: '결제가 완료되었습니다.' }),
+      await screen.findByRole('heading', {
+        name: '테스트 결제가 완료되었습니다.',
+      }),
     ).toBeVisible()
     expect(confirm).toHaveBeenCalledTimes(2)
   })
@@ -131,20 +150,34 @@ describe('토스 결제 인증 결과 복귀', () => {
     expect(confirm).not.toHaveBeenCalled()
   })
 
-  it('실패 경로에서는 로그인한 상태여도 승인 요청을 보내지 않는다', async () => {
-    const confirm = vi.fn(() => new HttpResponse(null, { status: 204 }))
-    server.use(
-      http.post('/v1/auth/refresh', () => HttpResponse.json(tokenResponse())),
-      http.post('/v1/payments/confirm', confirm),
-    )
-    renderReturn(successPath.replace('/success', '/fail'))
+  it.each([
+    ['/purchase/fail?code=PAY_PROCESS_CANCELED', '결제 진행을 취소했습니다.'],
+    [
+      '/purchase/fail?code=REJECT_CARD_COMPANY',
+      '카드 인증에 실패했습니다. 다시 시도해 주세요.',
+    ],
+    [
+      '/purchase/fail?code=PAY_PROCESS_ABORTED',
+      '결제 중 오류가 발생했습니다. 다시 시도해 주세요.',
+    ],
+    [successPath.replace('/success', '/fail'), '결제가 중단되었습니다.'],
+  ])(
+    '실패 복귀에서 문구를 구분하고 승인 요청을 보내지 않는다 (%s)',
+    async (path, title) => {
+      const confirm = vi.fn(() => new HttpResponse(null, { status: 204 }))
+      server.use(
+        http.post('/v1/auth/refresh', () => HttpResponse.json(tokenResponse())),
+        http.post('/v1/payments/confirm', confirm),
+      )
+      renderReturn(path)
 
-    expect(await screen.findByText('결제가 중단되었습니다.')).toBeVisible()
-    expect(
-      await screen.findByRole('button', { name: '로그아웃' }),
-    ).toBeVisible()
-    expect(confirm).not.toHaveBeenCalled()
-  })
+      expect(await screen.findByRole('heading', { name: title })).toBeVisible()
+      expect(
+        await screen.findByRole('button', { name: '로그아웃' }),
+      ).toBeVisible()
+      expect(confirm).not.toHaveBeenCalled()
+    },
+  )
 
   it('로그인 상태가 없으면 인증 결과를 보내기 전에 로그인 안내를 표시한다', async () => {
     const confirm = vi.fn(() => new HttpResponse(null, { status: 204 }))

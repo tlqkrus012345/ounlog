@@ -1,9 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { createOrder, type CreatedOrder } from '../../features/order/api'
-import {
-  getTestPaymentClientKey,
-  openPaymentWindow,
-} from '../../features/payment/tossPayments'
+import { openPaymentWindow } from '../../features/payment/tossPayments'
 import { getProducts, type Product } from '../../features/product/api'
 import './PurchasePage.css'
 
@@ -11,7 +8,7 @@ type ProductList =
   { status: 'loading' | 'error' } | { status: 'ready'; products: Product[] }
 
 type OrderSubmission =
-  | { status: 'idle' | 'creating' | 'orderError' | 'configurationError' }
+  | { status: 'idle' | 'creating' | 'orderError' }
   | { status: 'paying' | 'paymentError' | 'canceled'; order: CreatedOrder }
 
 const priceFormat = new Intl.NumberFormat('ko-KR')
@@ -51,11 +48,6 @@ function PurchasePage() {
 
   async function startCheckout(product: Product) {
     if (activeCheckout.current) return
-    const clientKey = getTestPaymentClientKey()
-    if (!clientKey) {
-      setSubmission({ status: 'configurationError' })
-      return
-    }
 
     const controller = new AbortController()
     activeCheckout.current = controller
@@ -63,12 +55,14 @@ function PurchasePage() {
     try {
       if (!confirmedOrder) {
         setSubmission({ status: 'creating' })
-        confirmedOrder = await createOrder(product.productCode)
+        confirmedOrder = await createOrder(
+          product.productCode,
+          import.meta.env.VITE_TOSS_TEST_PAYMENT === 'true',
+        )
       }
       controller.signal.throwIfAborted()
       setSubmission({ status: 'paying', order: confirmedOrder })
       await openPaymentWindow(
-        clientKey,
         confirmedOrder,
         product.productName,
         controller.signal,
@@ -164,11 +158,6 @@ function PurchasePage() {
             {submission.status === 'orderError' && (
               <p className="purchase-card__notice" role="alert">
                 주문을 만들지 못했습니다. 다시 시도해 주세요.
-              </p>
-            )}
-            {submission.status === 'configurationError' && (
-              <p className="purchase-card__notice" role="alert">
-                결제창을 사용할 수 없습니다. 결제 설정을 확인해 주세요.
               </p>
             )}
             {submission.status === 'paymentError' && (
